@@ -190,7 +190,7 @@
   <div class="box studio-only">
     <div class="box-title">
       <span>1. ป้อนเนื้อเรื่อง & แตกเป็นการ์ด</span>
-      <span style="font-size:0.78rem; color:var(--muted);">ใช้ Gemini แตกตัวละคร + ฉาก + การ์ด 9:16</span>
+      <span style="font-size:0.78rem; color:var(--muted);">ใช้ Gemini 3.5 แตกตัวละคร + ฉาก + การ์ด 9:16</span>
     </div>
     <textarea id="storyInput" rows="3" style="width:100%; margin-bottom:10px;" placeholder="พิมพ์พล็อตเรื่องหรือบทนิยายที่นี่ เช่น: ชายหนุ่มนักสำรวจเดินหลงเข้าไปในป่าลึกยามค่ำคืน และพบกับแสงประหลาดที่ลอยอยู่เหนือซากปรักหักพังโบราณ..."></textarea>
     <div class="grid-2" style="margin-bottom:10px;">
@@ -242,11 +242,11 @@
     </div>
     <div class="field-group">
       <label>โมเดลข้อความ (แตกบท JSON)</label>
-      <input type="text" id="textModelInput" value="gemini-2.5-flash">
+      <input type="text" id="textModelInput" value="gemini-3.5-flash">
     </div>
     <div class="field-group">
       <label>โมเดลสร้างภาพ (9:16 Image Generation / Edit)</label>
-      <input type="text" id="imageModelInput" value="gemini-2.5-flash-image">
+      <input type="text" id="imageModelInput" value="gemini-3.5-flash-image">
     </div>
     <div style="display:flex; justify-content:flex-end; gap:8px;">
       <button onclick="closeApiModal()">ปิด</button>
@@ -283,6 +283,9 @@
 </div>
 
 <script>
+  const DEFAULT_TEXT_MODEL = 'gemini-3.5-flash';
+  const DEFAULT_IMAGE_MODEL = 'gemini-3.5-flash-image';
+
   // --- State & Storage ---
   let state = {
     artStyle: "Webtoon digital comic, dramatic lighting, clean lineart, vibrant colors",
@@ -335,14 +338,34 @@
     "Dutch Angle (เอียงกล้องเพิ่มความตึงเครียด)"
   ];
 
+  // --- Auto-Migrate Deprecated Models ---
+  function migrateDeprecatedModels() {
+    let textModel = localStorage.getItem('gemini_text_model') || DEFAULT_TEXT_MODEL;
+    let imgModel = localStorage.getItem('gemini_image_model') || DEFAULT_IMAGE_MODEL;
+
+    if (textModel.includes('2.5')) {
+      textModel = DEFAULT_TEXT_MODEL;
+      localStorage.setItem('gemini_text_model', textModel);
+    }
+    if (imgModel.includes('2.5')) {
+      imgModel = DEFAULT_IMAGE_MODEL;
+      localStorage.setItem('gemini_image_model', imgModel);
+    }
+    return { textModel, imgModel };
+  }
+
   // --- Initialization ---
   window.addEventListener('DOMContentLoaded', () => {
     const savedKey = localStorage.getItem('gemini_api_key') || '';
-    const savedTextModel = localStorage.getItem('gemini_text_model') || 'gemini-2.5-flash';
-    const savedImgModel = localStorage.getItem('gemini_image_model') || 'gemini-2.5-flash-image';
+    const { textModel, imgModel } = migrateDeprecatedModels();
+
     document.getElementById('apiKeyInput').value = savedKey;
-    document.getElementById('textModelInput').value = savedTextModel;
-    document.getElementById('imageModelInput').value = savedImgModel;
+    document.getElementById('textModelInput').value = textModel;
+    document.getElementById('imageModelInput').value = imgModel;
+
+    if (savedKey) {
+      setStatus(`✅ พร้อมใช้งาน (โมเดลข้อความ: ${textModel} | โมเดลภาพ: ${imgModel})`);
+    }
 
     const savedState = localStorage.getItem('comic_studio_state');
     if (savedState) {
@@ -368,11 +391,15 @@
   function openApiModal() { document.getElementById('apiModal').classList.add('open'); }
   function closeApiModal() { document.getElementById('apiModal').classList.remove('open'); }
   function saveApiSettings() {
-    localStorage.setItem('gemini_api_key', document.getElementById('apiKeyInput').value.trim());
-    localStorage.setItem('gemini_text_model', document.getElementById('textModelInput').value.trim());
-    localStorage.setItem('gemini_image_model', document.getElementById('imageModelInput').value.trim());
+    const key = document.getElementById('apiKeyInput').value.trim();
+    const textModel = document.getElementById('textModelInput').value.trim() || DEFAULT_TEXT_MODEL;
+    const imgModel = document.getElementById('imageModelInput').value.trim() || DEFAULT_IMAGE_MODEL;
+
+    localStorage.setItem('gemini_api_key', key);
+    localStorage.setItem('gemini_text_model', textModel);
+    localStorage.setItem('gemini_image_model', imgModel);
     closeApiModal();
-    setStatus("✅ บันทึก API Key และโมเดลเรียบร้อยแล้ว");
+    setStatus(`✅ บันทึก API Key และโมเดล (${textModel} / ${imgModel}) เรียบร้อยแล้ว`);
   }
 
   function openAddAssetModal(assetId = null) {
@@ -620,10 +647,11 @@
       openApiModal();
       throw new Error("กรุณาใส่ Gemini API Key ก่อนใช้งาน");
     }
+    const { textModel, imgModel } = migrateDeprecatedModels();
     return {
       key,
-      textModel: localStorage.getItem('gemini_text_model') || 'gemini-2.5-flash',
-      imageModel: localStorage.getItem('gemini_image_model') || 'gemini-2.5-flash-image'
+      textModel,
+      imageModel: imgModel
     };
   }
 
@@ -708,7 +736,7 @@ ${story}`;
     const item = state[type].find(x => x.id === id);
     if (!item) return;
 
-    setStatus(`🎨 กำลังเจนภาพต้นแบบ: ${item.name}...`);
+    setStatus(`🎨 กำลังเจนภาพต้นแบบ (${cfg.imageModel}): ${item.name}...`);
     const prompt = type === 'characters'
       ? `Character design reference sheet portrait, clean neutral background, centered framing, full upper body visible, ${item.desc}. Art style: ${state.artStyle}`
       : `Environment background concept art, no characters, atmospheric lighting, ${item.desc}. Art style: ${state.artStyle}`;
@@ -734,7 +762,7 @@ ${story}`;
 
     const loader = document.getElementById(`loading_${cardId}`);
     if (loader) loader.classList.add('active');
-    setStatus(`🎨 กำลังเรนเดอร์การ์ด #${card.index}...`);
+    setStatus(`🎨 กำลังเรนเดอร์การ์ด #${card.index} (${cfg.imageModel})...`);
 
     const refImages = [];
     const castDescriptions = [];
