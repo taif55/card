@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9:16 AI Comic Card Studio & Reader</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #181b22;
+    --panel-light: #222631;
+    --border: #2e3444;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #6366f1;
+    --accent-hover: #4f46e5;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding-bottom: 80px; }
+
+  /* Top Bar */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(15, 17, 21, 0.92); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 10px;
+    align-items: center; justify-content: space-between;
+  }
+  .brand { font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+  .badge { background: var(--accent); font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  button, select, input, textarea {
+    background: var(--panel-light); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 12px; font-size: 0.88rem; outline: none;
+  }
+  button { cursor: pointer; font-weight: 600; transition: 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-hover); }
+  button.success { background: var(--success); border-color: var(--success); color: #052e16; }
+  button.danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .container { max-width: 960px; margin: 0 auto; padding: 16px; }
+
+  /* Setup & Story Box */
+  .box {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; margin-bottom: 16px;
+  }
+  .box-title {
+    font-size: 0.95rem; font-weight: 700; margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  /* Asset Dock (Characters & Locations) */
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .tab-btn { background: transparent; border: none; color: var(--muted); padding: 6px 12px; border-radius: 6px; }
+  .tab-btn.active { background: var(--panel-light); color: var(--text); }
+
+  .asset-strip {
+    display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px;
+  }
+  .asset-card {
+    min-width: 170px; max-width: 170px; background: var(--panel-light);
+    border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+  }
+  .asset-thumb {
+    width: 100%; aspect-ratio: 1/1; background: #0b0d10;
+    border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .asset-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .asset-name { font-weight: 700; font-size: 0.85rem; }
+  .asset-desc { font-size: 0.75rem; color: var(--muted); height: 34px; overflow: hidden; }
+  .asset-actions { display: flex; gap: 4px; margin-top: auto; }
+  .asset-actions button, .asset-actions label {
+    flex: 1; font-size: 0.72rem; padding: 4px 6px; text-align: center;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+  }
+
+  /* 9:16 Vertical Stage */
+  .stage-wrapper {
+    display: flex; flex-direction: column; align-items: center; gap: 28px;
+  }
+  .comic-card {
+    width: 100%; max-width: 430px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  .card-header {
+    padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+    background: var(--panel-light); border-bottom: 1px solid var(--border); font-size: 0.82rem;
+  }
+  .card-frame-9-16 {
+    width: 100%; aspect-ratio: 9 / 16; background: #090a0d;
+    position: relative; display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .card-frame-9-16 img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .placeholder-msg { text-align: center; padding: 20px; color: var(--muted); font-size: 0.85rem; }
+  .loading-overlay {
+    position: absolute; inset: 0; background: rgba(9, 10, 13, 0.82);
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    font-size: 0.9rem; font-weight: 600; color: #fff;
+  }
+  .loading-overlay.active { display: flex; }
+
+  /* Dialogue & Narration Box */
+  .story-caption {
+    padding: 14px; background: #13161c; border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .narration-text {
+    font-size: 0.84rem; color: #cbd5e1; font-style: italic;
+    background: rgba(255,255,255,0.04); padding: 8px 10px; border-radius: 8px;
+    border-left: 3px solid var(--warning);
+  }
+  .dialogue-bubble {
+    font-size: 0.96rem; font-weight: 600; color: #fff;
+    background: var(--panel-light); padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  [contenteditable="true"]:focus { outline: 1px dashed var(--accent); }
+
+  /* Quick Edit Drawer (Under Dialogue) */
+  .quick-edit-toggle {
+    width: 100%; border-radius: 0; border: none; border-top: 1px solid var(--border);
+    background: var(--panel-light); color: var(--muted); justify-content: space-between;
+    padding: 9px 14px; font-size: 0.82rem;
+  }
+  .quick-edit-drawer {
+    padding: 14px; background: #161920; border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .quick-edit-drawer.collapsed { display: none; }
+  .field-group { display: flex; flex-direction: column; gap: 4px; }
+  .field-group label { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
+  .cast-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cast-pill {
+    font-size: 0.75rem; padding: 4px 8px; border-radius: 99px;
+    border: 1px solid var(--border); background: var(--panel); cursor: pointer;
+  }
+  .cast-pill.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Reader Mode Overrides */
+  body.reader-mode .studio-only { display: none !important; }
+  body.reader-mode .comic-card { border-radius: 0; max-width: 460px; border-left: none; border-right: none; }
+  body.reader-mode .stage-wrapper { gap: 4px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    display: none; align-items: center; justify-content: center; z-index: 200; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    max-width: 480px; width: 100%; padding: 18px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .status-bar { font-size: 0.8rem; color: var(--warning); margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>📖 9:16 Comic Card Studio</span>
+    <span class="badge" id="cardCountBadge">0 การ์ด</span>
+  </div>
+  <div class="controls">
+    <button id="toggleModeBtn" onclick="toggleReaderMode()">👁️ โหมดอ่านการ์ตูน</button>
+    <button id="voiceToggleBtn" onclick="toggleVoiceAuto()">🔊 เสียงพากย์: ปิด</button>
+    <button class="studio-only" onclick="openApiModal()">🔑 ตั้งค่า API Key</button>
+    <button class="studio-only" onclick="exportProject()">💾 Export JSON</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- 1. Story Input & Batch Generator -->
+  <div class="box studio-only">
+    <div class="box-title">
+      <span>1. ป้อนเนื้อเรื่อง & แตกเป็นการ์ด</span>
+      <span style="font-size:0.78rem; color:var(--muted);">ใช้ Gemini แตกตัวละคร + ฉาก + การ์ด 9:16</span>
+    </div>
+    <textarea id="storyInput" rows="3" style="width:100%; margin-bottom:10px;" placeholder="พิมพ์พล็อตเรื่องหรือบทนิยายที่นี่ เช่น: ชายหนุ่มนักสำรวจเดินหลงเข้าไปในป่าลึกยามค่ำคืน และพบกับแสงประหลาดที่ลอยอยู่เหนือซากปรักหักพังโบราณ..."></textarea>
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="field-group">
+        <label>จำนวนการ์ดเป้าหมาย</label>
+        <input type="number" id="targetCards" value="5" min="1" max="100">
+      </div>
+      <div class="field-group">
+        <label>สไตล์ภาพการ์ตูน (Art Style)</label>
+        <input type="text" id="artStyleInput" value="Webtoon digital comic, dramatic lighting, clean lineart, vibrant colors">
+      </div>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+      <button class="primary" id="breakdownBtn" onclick="breakdownStory()">✨ แตกบทเป็นตัวละคร & การ์ด</button>
+      <button class="success" id="genAllBtn" onclick="generateAllPending()">🎨 เจนภาพการ์ดที่ยังไม่เสร็จทั้งหมด</button>
+    </div>
+    <div class="status-bar" id="globalStatus">พร้อมทำงาน (กรุณาใส่ Gemini API Key ก่อนเริ่มสร้าง)</div>
+  </div>
+
+  <!-- 2. Asset Dock (Characters & Locations) -->
+  <div class="box studio-only">
+    <div class="box-title">
+      <span>2. คลังต้นแบบตัวละคร & ฉาก (Asset Dock)</span>
+      <button onclick="openAddAssetModal()">+ เพิ่มตัวละคร / ฉากใหม่</button>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabCharBtn" onclick="switchAssetTab('characters')">👤 ตัวละคร (<span id="charCount">0</span>)</button>
+      <button class="tab-btn" id="tabLocBtn" onclick="switchAssetTab('locations')">🏞️ ฉากสถานที่ (<span id="locCount">0</span>)</button>
+    </div>
+    <div class="asset-strip" id="assetStrip">
+      <!-- Assets render here -->
+    </div>
+  </div>
+
+  <!-- 3. Vertical 9:16 Card Stage -->
+  <div class="stage-wrapper" id="cardStage">
+    <!-- 9:16 Cards render here -->
+  </div>
+
+</div>
+
+<!-- API Key & Model Settings Modal -->
+<div class="modal-backdrop" id="apiModal">
+  <div class="modal">
+    <div class="box-title"><span>ตั้งค่า Gemini API (เก็บในเครื่องคุณเท่านั้น)</span></div>
+    <div class="field-group">
+      <label>Gemini API Key (AIza...)</label>
+      <input type="password" id="apiKeyInput" placeholder="วางรหัส Gemini API Key ที่นี่">
+    </div>
+    <div class="field-group">
+      <label>โมเดลข้อความ (แตกบท JSON)</label>
+      <input type="text" id="textModelInput" value="gemini-2.5-flash">
+    </div>
+    <div class="field-group">
+      <label>โมเดลสร้างภาพ (9:16 Image Generation / Edit)</label>
+      <input type="text" id="imageModelInput" value="gemini-2.5-flash-image">
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button onclick="closeApiModal()">ปิด</button>
+      <button class="primary" onclick="saveApiSettings()">บันทึกการตั้งค่า</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Asset Modal -->
+<div class="modal-backdrop" id="assetModal">
+  <div class="modal">
+    <div class="box-title"><span id="assetModalTitle">เพิ่มต้นแบบใหม่</span></div>
+    <input type="hidden" id="editAssetId">
+    <div class="field-group">
+      <label>ประเภท</label>
+      <select id="assetTypeSelect">
+        <option value="characters">ตัวละคร (Character)</option>
+        <option value="locations">ฉากสถานที่ (Location)</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label>ชื่อตัวละคร หรือ ชื่อฉาก</label>
+      <input type="text" id="assetNameInput" placeholder="เช่น บังดุล หรือ ป่าโบราณยามค่ำคืน">
+    </div>
+    <div class="field-group">
+      <label>คำบรรยายลักษณะ (ใช้คุมความต่อเนื่องข้ามการ์ด)</label>
+      <textarea id="assetDescInput" rows="3" placeholder="เช่น ชายไทยอายุ 30 ปี สวมเสื้อแจ็กเก็ตสำรวจสีน้ำตาล สะพายเป้ ใบหน้าคมเข้ม..."></textarea>
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button onclick="closeAssetModal()">ยกเลิก</button>
+      <button class="primary" onclick="saveAssetItem()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- State & Storage ---
+  let state = {
+    artStyle: "Webtoon digital comic, dramatic lighting, clean lineart, vibrant colors",
+    characters: [
+      {
+        id: "char_1",
+        name: "เอก (นักสำรวจ)",
+        desc: "Thai man in his 30s, rugged outdoor jacket, brown cargo pants, headlamp around neck, determined expression",
+        imageBase64: null
+      }
+    ],
+    locations: [
+      {
+        id: "loc_1",
+        name: "ซากปรักหักพังในป่าลึก",
+        desc: "Ancient overgrown stone ruins in a dense tropical forest at night, mist, glowing blue fireflies, moonlight",
+        imageBase64: null
+      }
+    ],
+    cards: [
+      {
+        id: "card_1",
+        index: 1,
+        castIds: ["char_1"],
+        locationId: "loc_1",
+        customBackground: "Ancient overgrown stone ruins in a dense tropical forest at night, mist, glowing blue fireflies",
+        camera: "Medium Low Angle Shot",
+        pose: "Standing still, looking up in awe with hand near flashlight",
+        narration: "คืนนั้น ป่าลึกเงียบสงัดผิดปกติ...",
+        dialogue: "แสงสีฟ้านั่น... ไม่ใช่แสงไฟฉายของคนแน่นอน",
+        imageBase64: null,
+        prevImageBase64: null
+      }
+    ]
+  };
+
+  let activeAssetTab = 'characters';
+  let readerMode = false;
+  let voiceAuto = false;
+  let lastSpokenCardId = null;
+
+  const CAMERA_PRESETS = [
+    "Wide Establishing Shot",
+    "Medium Shot",
+    "Close-Up on Face",
+    "Extreme Close-Up",
+    "Low Angle Shot (มุมเสย)",
+    "High Angle Shot (มุมกด)",
+    "Over-the-Shoulder Shot",
+    "Dutch Angle (เอียงกล้องเพิ่มความตึงเครียด)"
+  ];
+
+  // --- Initialization ---
+  window.addEventListener('DOMContentLoaded', () => {
+    const savedKey = localStorage.getItem('gemini_api_key') || '';
+    const savedTextModel = localStorage.getItem('gemini_text_model') || 'gemini-2.5-flash';
+    const savedImgModel = localStorage.getItem('gemini_image_model') || 'gemini-2.5-flash-image';
+    document.getElementById('apiKeyInput').value = savedKey;
+    document.getElementById('textModelInput').value = savedTextModel;
+    document.getElementById('imageModelInput').value = savedImgModel;
+
+    const savedState = localStorage.getItem('comic_studio_state');
+    if (savedState) {
+      try { state = JSON.parse(savedState); } catch (e) {}
+    }
+    renderAll();
+    setupScrollVoiceObserver();
+  });
+
+  function saveState() {
+    try {
+      localStorage.setItem('comic_studio_state', JSON.stringify(state));
+    } catch (e) {
+      setStatus("⚠️ พื้นที่จัดเก็บเบราว์เซอร์เต็ม แนะนำให้กด Export JSON เก็บไว้ครับ");
+    }
+  }
+
+  function setStatus(msg) {
+    document.getElementById('globalStatus').textContent = msg;
+  }
+
+  // --- Modals ---
+  function openApiModal() { document.getElementById('apiModal').classList.add('open'); }
+  function closeApiModal() { document.getElementById('apiModal').classList.remove('open'); }
+  function saveApiSettings() {
+    localStorage.setItem('gemini_api_key', document.getElementById('apiKeyInput').value.trim());
+    localStorage.setItem('gemini_text_model', document.getElementById('textModelInput').value.trim());
+    localStorage.setItem('gemini_image_model', document.getElementById('imageModelInput').value.trim());
+    closeApiModal();
+    setStatus("✅ บันทึก API Key และโมเดลเรียบร้อยแล้ว");
+  }
+
+  function openAddAssetModal(assetId = null) {
+    document.getElementById('assetModal').classList.add('open');
+    if (assetId) {
+      const list = state[activeAssetTab];
+      const item = list.find(x => x.id === assetId);
+      document.getElementById('assetModalTitle').textContent = "แก้ไขข้อมูลต้นแบบ";
+      document.getElementById('editAssetId').value = item.id;
+      document.getElementById('assetTypeSelect').value = activeAssetTab;
+      document.getElementById('assetTypeSelect').disabled = true;
+      document.getElementById('assetNameInput').value = item.name;
+      document.getElementById('assetDescInput').value = item.desc;
+    } else {
+      document.getElementById('assetModalTitle').textContent = "เพิ่มตัวละคร / ฉากใหม่";
+      document.getElementById('editAssetId').value = "";
+      document.getElementById('assetTypeSelect').value = activeAssetTab;
+      document.getElementById('assetTypeSelect').disabled = false;
+      document.getElementById('assetNameInput').value = "";
+      document.getElementById('assetDescInput').value = "";
+    }
+  }
+  function closeAssetModal() { document.getElementById('assetModal').classList.remove('open'); }
+
+  function saveAssetItem() {
+    const id = document.getElementById('editAssetId').value;
+    const type = document.getElementById('assetTypeSelect').value;
+    const name = document.getElementById('assetNameInput').value.trim();
+    const desc = document.getElementById('assetDescInput').value.trim();
+    if (!name) return alert("กรุณากรอกชื่อ");
+
+    if (id) {
+      const item = state[type].find(x => x.id === id);
+      if (item) { item.name = name; item.desc = desc; }
+    } else {
+      state[type].push({
+        id: (type === 'characters' ? 'char_' : 'loc_') + Date.now(),
+        name, desc, imageBase64: null
+      });
+    }
+    activeAssetTab = type;
+    saveState();
+    renderAll();
+    closeAssetModal();
+  }
+
+  // --- Render Functions ---
+  function switchAssetTab(tab) {
+    activeAssetTab = tab;
+    document.getElementById('tabCharBtn').classList.toggle('active', tab === 'characters');
+    document.getElementById('tabLocBtn').classList.toggle('active', tab === 'locations');
+    renderAssets();
+  }
+
+  function renderAll() {
+    document.getElementById('charCount').textContent = state.characters.length;
+    document.getElementById('locCount').textContent = state.locations.length;
+    document.getElementById('cardCountBadge').textContent = `${state.cards.length} การ์ด`;
+    renderAssets();
+    renderCards();
+  }
+
+  function renderAssets() {
+    const strip = document.getElementById('assetStrip');
+    const list = state[activeAssetTab];
+    strip.innerHTML = '';
+
+    list.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'asset-card';
+      card.innerHTML = `
+        <div class="asset-thumb">
+          ${item.imageBase64
+            ? `<img src="data:image/png;base64,${item.imageBase64}" alt="${item.name}">`
+            : `<span style="font-size:0.75rem; color:var(--muted);">ยังไม่มีภาพต้นแบบ</span>`}
+        </div>
+        <div class="asset-name">${item.name}</div>
+        <div class="asset-desc" title="${item.desc}">${item.desc}</div>
+        <div class="asset-actions">
+          <button onclick="generateAssetImage('${activeAssetTab}', '${item.id}')">🎨 เจนภาพ</button>
+          <label>📁 อัปโหลด<input type="file" accept="image/*" hidden onchange="uploadAssetImage(event, '${activeAssetTab}', '${item.id}')"></label>
+          <button onclick="openAddAssetModal('${item.id}')">✏️</button>
+        </div>
+      `;
+      strip.appendChild(card);
+    });
+  }
+
+  function renderCards() {
+    const stage = document.getElementById('cardStage');
+    stage.innerHTML = '';
+
+    state.cards.forEach((card, idx) => {
+      const cardEl = document.createElement('div');
+      cardEl.className = 'comic-card';
+      cardEl.dataset.cardId = card.id;
+
+      const cameraOptions = CAMERA_PRESETS.map(cam =>
+        `<option value="${cam}" ${card.camera === cam ? 'selected' : ''}>${cam}</option>`
+      ).join('');
+
+      const locationOptions = `<option value="">-- กำหนดฉากหลังเองด้านล่าง --</option>` +
+        state.locations.map(loc =>
+          `<option value="${loc.id}" ${card.locationId === loc.id ? 'selected' : ''}>🏞️ ${loc.name}</option>`
+        ).join('');
+
+      const castPills = state.characters.map(ch => {
+        const selected = card.castIds.includes(ch.id);
+        return `<span class="cast-pill ${selected ? 'selected' : ''}" onclick="toggleCardCast('${card.id}', '${ch.id}')">${ch.name}</span>`;
+      }).join('');
+
+      cardEl.innerHTML = `
+        <div class="card-header">
+          <strong>CARD #${String(idx + 1).padStart(3, '0')}</strong>
+          <div style="display:flex; gap:6px;">
+            <button style="padding:3px 8px; font-size:0.75rem;" onclick="speakCard('${card.id}')">🔊 ฟังเสียง</button>
+            ${card.prevImageBase64 ? `<button class="studio-only" style="padding:3px 8px; font-size:0.75rem;" onclick="undoCardImage('${card.id}')">↩️ ภาพก่อนหน้า</button>` : ''}
+          </div>
+        </div>
+
+        <div class="card-frame-9-16">
+          ${card.imageBase64
+            ? `<img src="data:image/png;base64,${card.imageBase64}" alt="Card ${idx + 1}">`
+            : `<div class="placeholder-msg">ยังไม่มีภาพ 9:16<br><br><button class="primary" onclick="generateCardImage('${card.id}', false)">🎨 เจนภาพการ์ดใบนี้</button></div>`}
+          <div class="loading-overlay" id="loading_${card.id}">
+            <span>⏳ กำลังเรนเดอร์ภาพ 9:16...</span>
+          </div>
+        </div>
+
+        <div class="story-caption">
+          <div class="narration-text" contenteditable="${!readerMode}" onblur="updateCardText('${card.id}', 'narration', this.innerText)">${card.narration || '(คลิกเพิ่มคำบรรยาย)'}</div>
+          <div class="dialogue-bubble" contenteditable="${!readerMode}" onblur="updateCardText('${card.id}', 'dialogue', this.innerText)">${card.dialogue || '(คลิกเพิ่มบทพูดตัวละคร)'}</div>
+        </div>
+
+        <button class="quick-edit-toggle studio-only" onclick="toggleDrawer('${card.id}')">
+          <span>🎬 ปรับมุมกล้อง / ท่าทาง / เปลี่ยนฉากหลัง</span>
+          <span>▼</span>
+        </button>
+
+        <div class="quick-edit-drawer studio-only" id="drawer_${card.id}">
+          <div class="field-group">
+            <label>ตัวละครในช็อตนี้ (แตะเพื่อเลือก/เอาออก)</label>
+            <div class="cast-pills">${castPills || '<span style="font-size:0.75rem;color:var(--muted)">ยังไม่มีตัวละครในคลัง</span>'}</div>
+          </div>
+
+          <div class="field-group">
+            <label>มุมกล้อง (Camera Angle)</label>
+            <select onchange="updateCardField('${card.id}', 'camera', this.value)">
+              ${cameraOptions}
+              ${!CAMERA_PRESETS.includes(card.camera) ? `<option value="${card.camera}" selected>${card.camera}</option>` : ''}
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label>ท่าทางและสีหน้าตัวละคร (Action & Pose)</label>
+            <input type="text" value="${card.pose}" onchange="updateCardField('${card.id}', 'pose', this.value)" placeholder="เช่น ยืนหันหลังมองออกไปนอกหน้าต่าง สีหน้าเคร่งเครียด">
+          </div>
+
+          <div class="field-group">
+            <label>เลือกฉากจากคลัง (Location Preset)</label>
+            <select onchange="applyLocationPreset('${card.id}', this.value)">
+              ${locationOptions}
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label>รายละเอียดฉากหลัง (Background Description)</label>
+            <textarea rows="2" onchange="updateCardField('${card.id}', 'customBackground', this.value)">${card.customBackground}</textarea>
+          </div>
+
+          <div style="display:flex; gap:8px; margin-top:4px;">
+            <button class="primary" style="flex:1; justify-content:center;" onclick="generateCardImage('${card.id}', false)">🎨 เจนใหม่จากต้นแบบ</button>
+            ${card.imageBase64 ? `<button class="success" style="flex:1; justify-content:center;" onclick="generateCardImage('${card.id}', true)">✨ แก้ไขจากภาพเดิมนี้</button>` : ''}
+          </div>
+        </div>
+      `;
+      stage.appendChild(cardEl);
+    });
+  }
+
+  // --- Card Field Updates ---
+  function toggleDrawer(cardId) {
+    document.getElementById(`drawer_${cardId}`).classList.toggle('collapsed');
+  }
+
+  function updateCardText(cardId, field, value) {
+    const card = state.cards.find(c => c.id === cardId);
+    if (card) { card[field] = value.trim(); saveState(); }
+  }
+
+  function updateCardField(cardId, field, value) {
+    const card = state.cards.find(c => c.id === cardId);
+    if (card) { card[field] = value; saveState(); }
+  }
+
+  function toggleCardCast(cardId, charId) {
+    const card = state.cards.find(c => c.id === cardId);
+    if (!card) return;
+    if (card.castIds.includes(charId)) {
+      card.castIds = card.castIds.filter(id => id !== charId);
+    } else {
+      card.castIds.push(charId);
+    }
+    saveState();
+    renderCards();
+  }
+
+  function applyLocationPreset(cardId, locId) {
+    const card = state.cards.find(c => c.id === cardId);
+    if (!card) return;
+    card.locationId = locId;
+    const loc = state.locations.find(l => l.id === locId);
+    if (loc) card.customBackground = loc.desc;
+    saveState();
+    renderCards();
+  }
+
+  function undoCardImage(cardId) {
+    const card = state.cards.find(c => c.id === cardId);
+    if (card && card.prevImageBase64) {
+      const temp = card.imageBase64;
+      card.imageBase64 = card.prevImageBase64;
+      card.prevImageBase64 = temp;
+      saveState();
+      renderCards();
+    }
+  }
+
+  function uploadAssetImage(event, type, id) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result.split(',')[1];
+      const item = state[type].find(x => x.id === id);
+      if (item) { item.imageBase64 = base64; saveState(); renderAssets(); }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // --- Gemini API Helpers ---
+  function getApiConfig() {
+    const key = localStorage.getItem('gemini_api_key');
+    if (!key) {
+      openApiModal();
+      throw new Error("กรุณาใส่ Gemini API Key ก่อนใช้งาน");
+    }
+    return {
+      key,
+      textModel: localStorage.getItem('gemini_text_model') || 'gemini-2.5-flash',
+      imageModel: localStorage.getItem('gemini_image_model') || 'gemini-2.5-flash-image'
+    };
+  }
+
+  // 1. Breakdown Story into Characters, Locations & 9:16 Cards
+  async function breakdownStory() {
+    const story = document.getElementById('storyInput').value.trim();
+    const count = parseInt(document.getElementById('targetCards').value) || 5;
+    state.artStyle = document.getElementById('artStyleInput').value.trim();
+    if (!story) return alert("กรุณาพิมพ์เนื้อเรื่องก่อนกดแตกบท");
+
+    let cfg;
+    try { cfg = getApiConfig(); } catch (e) { return; }
+
+    const btn = document.getElementById('breakdownBtn');
+    btn.disabled = true;
+    setStatus(`⏳ กำลังใช้ ${cfg.textModel} แตกเนื้อเรื่องเป็นการ์ด ${count} ใบ...`);
+
+    const prompt = `You are a comic storyboard director. Break down the following story into characters, locations, and exactly ${count} vertical 9:16 comic panel cards.
+Return ONLY valid JSON with this exact structure (no markdown backticks):
+{
+  "characters": [
+    { "id": "char_1", "name": "ชื่อตัวละครภาษาไทย", "desc": "Detailed English visual appearance (face, hair, outfit, age) for image generation consistency" }
+  ],
+  "locations": [
+    { "id": "loc_1", "name": "ชื่อสถานที่ภาษาไทย", "desc": "Detailed English environment and lighting description" }
+  ],
+  "cards": [
+    {
+      "id": "card_1",
+      "castIds": ["char_1"],
+      "locationId": "loc_1",
+      "customBackground": "English background description for this specific panel",
+      "camera": "One of: Wide Establishing Shot, Medium Shot, Close-Up on Face, Low Angle Shot, High Angle Shot, Over-the-Shoulder Shot",
+      "pose": "English character action, pose, and facial expression",
+      "narration": "คำบรรยายเหตุการณ์ภาษาไทยสั้นๆ",
+      "dialogue": "บทพูดตัวละครภาษาไทย (ถ้าไม่มีให้ใส่ -)"
+    }
+  ]
+}
+Story:
+${story}`;
+
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${cfg.textModel}:generateContent?key=${cfg.key}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || "API Error");
+
+      const rawText = data.candidates[0].content.parts[0].text;
+      const parsed = JSON.parse(rawText);
+
+      state.characters = (parsed.characters || []).map(c => ({ ...c, imageBase64: null }));
+      state.locations = (parsed.locations || []).map(l => ({ ...l, imageBase64: null }));
+      state.cards = (parsed.cards || []).map((card, i) => ({
+        ...card,
+        index: i + 1,
+        imageBase64: null,
+        prevImageBase64: null
+      }));
+
+      saveState();
+      renderAll();
+      setStatus(`✅ แตกบทสำเร็จ! ได้ตัวละคร ${state.characters.length} ตัว, ฉาก ${state.locations.length} ฉาก และการ์ด ${state.cards.length} ใบ`);
+    } catch (err) {
+      setStatus(`❌ เกิดข้อผิดพลาด: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // 2. Generate Asset Reference Image
+  async function generateAssetImage(type, id) {
+    let cfg;
+    try { cfg = getApiConfig(); } catch (e) { return; }
+
+    const item = state[type].find(x => x.id === id);
+    if (!item) return;
+
+    setStatus(`🎨 กำลังเจนภาพต้นแบบ: ${item.name}...`);
+    const prompt = type === 'characters'
+      ? `Character design reference sheet portrait, clean neutral background, centered framing, full upper body visible, ${item.desc}. Art style: ${state.artStyle}`
+      : `Environment background concept art, no characters, atmospheric lighting, ${item.desc}. Art style: ${state.artStyle}`;
+
+    try {
+      const imgBase64 = await callGeminiImage(cfg, prompt, []);
+      item.imageBase64 = imgBase64;
+      saveState();
+      renderAssets();
+      setStatus(`✅ เจนภาพต้นแบบ "${item.name}" เสร็จเรียบร้อย`);
+    } catch (err) {
+      setStatus(`❌ เจนภาพต้นแบบไม่สำเร็จ: ${err.message}`);
+    }
+  }
+
+  // 3. Generate or Edit Single 9:16 Card Image
+  async function generateCardImage(cardId, editFromExisting = false) {
+    let cfg;
+    try { cfg = getApiConfig(); } catch (e) { return; }
+
+    const card = state.cards.find(c => c.id === cardId);
+    if (!card) return;
+
+    const loader = document.getElementById(`loading_${cardId}`);
+    if (loader) loader.classList.add('active');
+    setStatus(`🎨 กำลังเรนเดอร์การ์ด #${card.index}...`);
+
+    const refImages = [];
+    const castDescriptions = [];
+
+    card.castIds.forEach(cid => {
+      const ch = state.characters.find(c => c.id === cid);
+      if (ch) {
+        castDescriptions.push(`${ch.name}: ${ch.desc}`);
+        if (ch.imageBase64) refImages.push(ch.imageBase64);
+      }
+    });
+
+    const locObj = state.locations.find(l => l.id === card.locationId);
+    if (locObj && locObj.imageBase64) {
+      refImages.push(locObj.imageBase64);
+    }
+
+    let prompt = "";
+    if (editFromExisting && card.imageBase64) {
+      refImages.unshift(card.imageBase64);
+      prompt = `Edit the first attached comic panel image while preserving character identity, facial features, and outfit consistency from the reference images.
+Apply these exact updates:
+- Camera Angle: ${card.camera}
+- Character Pose & Expression: ${card.pose}
+- Background Setting: ${card.customBackground}
+Keep vertical 9:16 aspect ratio, no text bubbles or words in the image. Art style: ${state.artStyle}`;
+    } else {
+      prompt = `Vertical 9:16 comic book panel illustration, no speech bubbles, no text.
+- Camera Angle: ${card.camera}
+- Characters in scene: ${castDescriptions.join(' | ') || 'None'}
+- Action & Pose: ${card.pose}
+- Background Setting: ${card.customBackground}
+Maintain strict visual consistency with any attached character or location reference images. Art style: ${state.artStyle}`;
+    }
+
+    try {
+      const newImg = await callGeminiImage(cfg, prompt, refImages);
+      if (card.imageBase64) card.prevImageBase64 = card.imageBase64;
+      card.imageBase64 = newImg;
+      saveState();
+      renderCards();
+      setStatus(`✅ อัปเดตการ์ด #${card.index} เรียบร้อย`);
+    } catch (err) {
+      setStatus(`❌ เจนการ์ด #${card.index} ไม่สำเร็จ: ${err.message}`);
+    } finally {
+      if (loader) loader.classList.remove('active');
+    }
+  }
+
+  async function generateAllPending() {
+    const pending = state.cards.filter(c => !c.imageBase64);
+    if (!pending.length) return alert("การ์ดทุกใบมีภาพครบแล้วครับ");
+    for (const card of pending) {
+      await generateCardImage(card.id, false);
+    }
+    setStatus("🎉 เจนภาพการ์ดที่ค้างอยู่ครบทุกใบแล้ว!");
+  }
+
+  async function callGeminiImage(cfg, promptText, base64Images) {
+    const parts = [{ text: promptText }];
+    base64Images.forEach(b64 => {
+      parts.push({ inline_data: { mime_type: "image/png", data: b64 } });
+    });
+
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${cfg.imageModel}:generateContent?key=${cfg.key}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts }],
+        generationConfig: {
+          responseModalities: ["IMAGE"],
+          imageConfig: { aspectRatio: "9:16" }
+        }
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || "Image generation error");
+
+    const candidateParts = data.candidates?.[0]?.content?.parts || [];
+    const imgPart = candidateParts.find(p => p.inlineData || p.inline_data);
+    if (!imgPart) throw new Error("โมเดลไม่ส่งข้อมูลรูปภาพกลับมา");
+    return (imgPart.inlineData || imgPart.inline_data).data;
+  }
+
+  // --- Reader Mode & Voice Narration ---
+  function toggleReaderMode() {
+    readerMode = !readerMode;
+    document.body.classList.toggle('reader-mode', readerMode);
+    document.getElementById('toggleModeBtn').textContent = readerMode ? "🛠️ กลับโหมดแก้ไข" : "👁️ โหมดอ่านการ์ตูน";
+    renderCards();
+  }
+
+  function toggleVoiceAuto() {
+    voiceAuto = !voiceAuto;
+    document.getElementById('voiceToggleBtn').textContent = voiceAuto ? "🔊 เสียงพากย์: เปิด" : "🔊 เสียงพากย์: ปิด";
+    if (!voiceAuto) window.speechSynthesis.cancel();
+  }
+
+  function speakCard(cardId) {
+    const card = state.cards.find(c => c.id === cardId);
+    if (!card || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+
+    const parts = [];
+    if (card.narration && card.narration !== '(คลิกเพิ่มคำบรรยาย)') parts.push(card.narration);
+    if (card.dialogue && card.dialogue !== '-' && card.dialogue !== '(คลิกเพิ่มบทพูดตัวละคร)') parts.push(card.dialogue);
+    if (!parts.length) return;
+
+    const utter = new SpeechSynthesisUtterance(parts.join(' ... '));
+    utter.lang = 'th-TH';
+    utter.rate = 1.02;
+    window.speechSynthesis.speak(utter);
+  }
+
+  function setupScrollVoiceObserver() {
+    const observer = new IntersectionObserver((entries) => {
+      if (!voiceAuto) return;
+      entries.forEach(entry => {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
+          const cid = entry.target.dataset.cardId;
+          if (cid && cid !== lastSpokenCardId) {
+            lastSpokenCardId = cid;
+            speakCard(cid);
+          }
+        }
+      });
+    }, { threshold: 0.65 });
+
+    const stage = document.getElementById('cardStage');
+    const mut = new MutationObserver(() => {
+      document.querySelectorAll('.comic-card').forEach(el => observer.observe(el));
+    });
+    mut.observe(stage, { childList: true });
+    document.querySelectorAll('.comic-card').forEach(el => observer.observe(el));
+  }
+
+  // --- Export JSON ---
+  function exportProject() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `comic_storyboard_${Date.now()}.json`;
+    a.click();
+  }
+</script>
+</body>
+</html>
